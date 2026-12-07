@@ -261,3 +261,17 @@ handoff excluded by the approved MVP boundary, and it requires Ontario
 compliance/privacy validation before any purge/deletion code. Real-borrower submission
 remains gated by the runtime release controls until the retention model is resolved and a
 real restore drill succeeds.
+
+On 2026-12-07 the owner approved a bounded candidate-submission notification
+(decision 57): when `CANDIDATE_NOTIFICATION_EMAIL_ENABLED=true` and SMTP is
+enabled, the first transition of a candidate application from draft to submitted
+sends one non-fatal email to the configured administrator, whose address falls
+back to `LEAD_NOTIFICATION_ADMIN_EMAIL`. The owner chose the content boundary:
+applicant name, opportunity title, attempt, application reference, and the
+review-queue link only — no contact details, application answers, employment or
+education entries, or documents, which stay behind the authenticated,
+audit-recorded review console. A retried submit cannot send a second notice and
+a delivery failure never affects the submission. The shared SMTP/Mailpit
+transport now lives in `services/mail.py`; lead notifications keep their existing
+PII-minimized behaviour and recipients. This adds no new endpoint, schema,
+migration, data class, or external integration.

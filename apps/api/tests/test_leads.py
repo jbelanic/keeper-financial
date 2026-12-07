@@ -722,7 +722,7 @@ def test_contact_lead_notifies_the_owning_agent_and_admin_without_pii(
     enable_lead_notifications(settings)
     settings.smtp_port = 1025
     FakeLeadSMTP.messages = []
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", FakeLeadSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", FakeLeadSMTP)
     agent, _ = create_user(
         db, subject="notified-agent", role_code="agent", candidate_status="active"
     )
@@ -756,7 +756,7 @@ def test_contact_lead_notifies_broker_and_admin_when_no_agent_selected(
     enable_lead_notifications(settings)
     settings.smtp_port = 1025
     FakeLeadSMTP.messages = []
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", FakeLeadSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", FakeLeadSMTP)
 
     response = client.post("/api/v1/leads", json=valid_payload())
 
@@ -792,8 +792,8 @@ def test_contact_lead_notification_uses_local_mailpit_http_api(
         sent_payloads.append(json.loads(api_request.data.decode("utf-8")))  # type: ignore[attr-defined]
         return LocalMailpitResponse()
 
-    monkeypatch.setattr("keeper_api.services.lead_notifications.request.urlopen", fake_urlopen)
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", FakeLeadSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.request.urlopen", fake_urlopen)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", FakeLeadSMTP)
 
     response = client.post("/api/v1/leads", json=valid_payload())
 
@@ -831,7 +831,7 @@ def test_contact_lead_notification_falls_back_to_loopback_smtp_for_host_api(
                 raise OSError("synthetic host gateway is unavailable on host API")
             super().__init__(host, port, timeout)
 
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", LocalFallbackSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", LocalFallbackSMTP)
 
     response = client.post("/api/v1/leads", json=valid_payload())
 
@@ -858,7 +858,7 @@ def test_contact_lead_notification_authenticates_when_smtp_credentials_set(
     settings.smtp_password = SecretStr("smtp2go-password")
     FakeLeadSMTP.messages = []
     FakeLeadSMTP.login_attempts = []
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", FakeLeadSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", FakeLeadSMTP)
 
     response = client.post("/api/v1/leads", json=valid_payload())
 
@@ -879,7 +879,7 @@ def test_contact_lead_notification_skips_login_without_credentials(
     settings.smtp_password = None
     FakeLeadSMTP.messages = []
     FakeLeadSMTP.login_attempts = []
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", FakeLeadSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", FakeLeadSMTP)
 
     response = client.post("/api/v1/leads", json=valid_payload())
 
@@ -897,7 +897,7 @@ def test_contact_lead_submission_succeeds_when_notification_smtp_fails(
         def send_message(self, message: EmailMessage) -> None:
             raise OSError("synthetic SMTP outage")
 
-    monkeypatch.setattr("keeper_api.services.lead_notifications.smtplib.SMTP", FailingSMTP)
+    monkeypatch.setattr("keeper_api.services.mail.smtplib.SMTP", FailingSMTP)
 
     response = client.post("/api/v1/leads", json=valid_payload())
 

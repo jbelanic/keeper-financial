@@ -126,6 +126,11 @@ class Settings(BaseSettings):
     lead_notification_admin_email: str | None = None
     lead_notification_broker_email: str | None = None
     lead_notification_subject: str = "New Keeper contact request received"
+    # Candidate submission notification. Off by default; the recipient falls back
+    # to lead_notification_admin_email so one admin address configures both.
+    candidate_notification_email_enabled: bool = False
+    candidate_notification_admin_email: str | None = None
+    candidate_notification_subject: str = "New candidate application received"
     borrower_max_total_document_bytes: int = Field(
         default=250 * 1024 * 1024, ge=1, le=250 * 1024 * 1024
     )

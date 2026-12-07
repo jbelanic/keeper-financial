@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from keeper_api.core.config import Settings, get_settings
 from keeper_api.db.session import get_db
 from keeper_api.models.domain import CandidateApplication, CandidateInformationRequest
 from keeper_api.schemas.candidate_applications import (
@@ -27,6 +28,9 @@ from keeper_api.services.candidate_applications import (
     save_draft,
     submit_application,
     withdraw_application,
+)
+from keeper_api.services.candidate_notifications import (
+    send_candidate_submission_notification,
 )
 from keeper_api.services.candidate_privacy import CANDIDATE_PRIVACY_DISCLOSURE
 
@@ -194,11 +198,16 @@ def submit_candidate_application(
     request: Request,
     principal: Principal = Depends(require_candidate),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> CandidateApplicationResponse:
+    application = _owned(db, application_id, principal, lock=True)
+    # Captured before the call: submit_application returns early for an
+    # already-submitted application, and a retry must not send a second email.
+    transitioning = application.state == "draft"
     try:
         application = submit_application(
             db,
-            _owned(db, application_id, principal, lock=True),
+            application,
             expected_revision=payload.expected_revision,
             actor_user_id=principal.user_id,
             request_id=request.state.request_id,
@@ -207,6 +216,9 @@ def submit_candidate_application(
         raise HTTPException(status_code=409, detail=str(exc), headers=NO_STORE) from exc
     except CandidateApplicationInvalid as exc:
         raise HTTPException(status_code=422, detail=str(exc), headers=NO_STORE) from exc
+    if transitioning:
+        # Non-fatal and post-commit: a mail failure must never undo a submission.
+        send_candidate_submission_notification(settings=settings, application=application)
     return _response(db, application)
 
 
