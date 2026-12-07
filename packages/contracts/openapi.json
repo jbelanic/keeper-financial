@@ -9977,6 +9977,9 @@
             "type": "string",
             "title": "Email"
           },
+          "application": {
+            "$ref": "#/components/schemas/CandidateApplicationResponse"
+          },
           "interview_status": {
             "anyOf": [
               {
@@ -10056,6 +10059,7 @@
           "given_name",
           "family_name",
           "email",
+          "application",
           "interview_status",
           "interview_notes",
           "interview_recorded_at",

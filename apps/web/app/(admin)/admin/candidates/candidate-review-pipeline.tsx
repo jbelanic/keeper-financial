@@ -60,6 +60,197 @@ class ReviewRequestError extends Error {
   }
 }
 
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** Render the stored YYYY-MM value without depending on the browser locale. */
+function displayMonth(value: string | null | undefined): string {
+  if (!value) return "—";
+  const [year, month] = value.split("-");
+  const name = MONTH_NAMES[Number(month) - 1];
+  return name && year ? `${name} ${year}` : value;
+}
+
+function displayText(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : "Not provided";
+}
+
+const CONTACT_METHOD_LABELS: Record<string, string> = {
+  email: "Email",
+  phone: "Phone",
+  no_preference: "No preference",
+};
+
+const REFERRAL_LABELS: Record<string, string> = {
+  keeper_website: "Keeper website",
+  search: "Search engine",
+  social_media: "Social media",
+  employee_or_agent_referral: "Employee or agent referral",
+  event: "Event",
+  other: "Other",
+  prefer_not_to_say: "Prefer not to say",
+};
+
+function SubmittedApplication({
+  application,
+}: {
+  application: CandidateDetailResponse["application"];
+}) {
+  const location = [
+    application.city,
+    application.region,
+    application.country_code,
+  ]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .join(", ");
+  return (
+    <section
+      className="application-summary"
+      aria-labelledby="application-summary-heading"
+    >
+      <h3 id="application-summary-heading">Submitted application</h3>
+      <dl className="application-details">
+        <div>
+          <dt>Email</dt>
+          <dd>{displayText(application.email)}</dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd>{displayText(application.phone)}</dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd>{location || "Not provided"}</dd>
+        </div>
+        <div>
+          <dt>Preferred contact</dt>
+          <dd>
+            {application.preferred_contact_method
+              ? (CONTACT_METHOD_LABELS[application.preferred_contact_method] ??
+                application.preferred_contact_method.replace(/_/g, " "))
+              : "Not provided"}
+          </dd>
+        </div>
+        <div>
+          <dt>Available from</dt>
+          <dd>{displayText(application.available_from)}</dd>
+        </div>
+        <div>
+          <dt>Referral source</dt>
+          <dd>
+            {application.referral_source
+              ? (REFERRAL_LABELS[application.referral_source] ??
+                application.referral_source.replace(/_/g, " "))
+              : "Not provided"}
+            {application.referral_detail
+              ? ` — ${application.referral_detail}`
+              : ""}
+          </dd>
+        </div>
+        <div>
+          <dt>Submitted</dt>
+          <dd>{application.submitted_at ?? "Not submitted"}</dd>
+        </div>
+        <div>
+          <dt>Application revision</dt>
+          <dd>
+            {application.revision} ({application.schema_version})
+          </dd>
+        </div>
+      </dl>
+
+      <div className="application-prose">
+        <h4>Why they want to join Keeper</h4>
+        {application.interest_statement ? (
+          <p className="application-prose-body">
+            {application.interest_statement}
+          </p>
+        ) : (
+          <p className="muted">Not provided</p>
+        )}
+      </div>
+
+      <div className="application-prose">
+        <h4>Relevant experience</h4>
+        {application.relevant_experience ? (
+          <p className="application-prose-body">
+            {application.relevant_experience}
+          </p>
+        ) : (
+          <p className="muted">Not provided</p>
+        )}
+      </div>
+
+      <h4>Employment history</h4>
+      {application.employment.length === 0 ? (
+        <p className="muted">No employment entries provided.</p>
+      ) : (
+        <DataTable
+          caption="Employment history provided by the applicant"
+          headers={["Employer", "Role", "Period", "Summary"]}
+          rows={application.employment.map((entry) => [
+            <span key="employer">{entry.employer_name}</span>,
+            <span key="role">{entry.role_title}</span>,
+            <span key="period">
+              {displayMonth(entry.start_month)} –{" "}
+              {entry.currently_employed
+                ? "Present"
+                : displayMonth(entry.end_month)}
+            </span>,
+            <span key="summary">{entry.summary ?? "—"}</span>,
+          ])}
+        />
+      )}
+
+      <h4>Education and training</h4>
+      {application.education.length === 0 ? (
+        <p className="muted">No education entries provided.</p>
+      ) : (
+        <DataTable
+          caption="Education and training provided by the applicant"
+          headers={["Institution", "Program", "Completed"]}
+          rows={application.education.map((entry) => [
+            <span key="institution">{entry.institution_name}</span>,
+            <span key="program">{entry.program_name}</span>,
+            <span key="year">{entry.completion_year ?? "Not provided"}</span>,
+          ])}
+        />
+      )}
+
+      <dl className="application-details application-consent">
+        <div>
+          <dt>Privacy disclosure acknowledged</dt>
+          <dd>
+            {application.privacy_acknowledged
+              ? `Yes — ${application.privacy_disclosure_version ?? "version not recorded"}`
+              : "No"}
+            {application.privacy_acknowledged_at
+              ? ` at ${application.privacy_acknowledged_at}`
+              : ""}
+          </dd>
+        </div>
+        <div>
+          <dt>Information accuracy confirmed</dt>
+          <dd>{application.information_accuracy_confirmed ? "Yes" : "No"}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export function CandidateReviewPipeline({
   initialQueue,
   initialPlans,
@@ -392,6 +583,7 @@ export function CandidateReviewPipeline({
             Status:{" "}
             <StatusBadge>{detail.status.replace(/_/g, " ")}</StatusBadge>
           </p>
+          <SubmittedApplication application={detail.application} />
           {detail.interview_status ? (
             <p>
               Interview: {detail.interview_status.replace(/_/g, " ")}

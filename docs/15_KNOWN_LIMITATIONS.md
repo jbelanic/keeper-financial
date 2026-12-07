@@ -136,3 +136,8 @@ document metadata access. A final owner-operated administrator request ceremony
 and a second genuine cross-candidate denial remain useful additional release
 assurance, but neither is an uncommitted source-completion blocker or production
 approval.
+
+## Candidate review console (2026-12-07)
+
+- `GET /api/v1/admin/candidates/{candidate_id}?application_id={application_id}` now returns the submitted questionnaire as a nested `application` object, so an administrator can read the interest statement, relevant experience, employment, education, contact/availability/referral details, and consent metadata before recording a decision. Before this change the detail returned only identity, posting, status, and interview fields, so opening an application showed no submitted content at all.
+- Candidate-uploaded résumé/cover-letter attachments remain candidate-only. No administrator route lists or downloads `CandidateDocument` records, so a reviewer still cannot open an uploaded CV for an application under review. Exposing those attachments requires its own approved change — an administrator AAL2 download path with ownership, quarantine/scan-state, and audit controls — and is not implemented here.
