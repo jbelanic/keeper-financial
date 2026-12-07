@@ -12,46 +12,22 @@ import { spawnSync } from "node:child_process";
  * being absorbed.
  */
 
-// GHSA-g3hv-75wg-m249 - "minimatch has potential denial of service via globparts
-// amplification", fixed in 11.0.1. It is reached only through the lint and
-// contracts toolchain: eslint (with @eslint/config-array and @eslint/eslintrc),
-// typescript-eslint, the eslint plugins, @redocly/openapi-core and
-// openapi-typescript all resolve minimatch ^3.x/^5.x, and the current release of
-// @eslint/eslintrc (3.3.7) still declares minimatch ^3.1.5. No in-range upgrade
-// clears it - `npm audit fix` proposes no package change at all - and forcing
-// minimatch 11 through `overrides` would violate the ^3.1.5 ranges those tools
-// actually call. Every flagged package is a devDependency and none ships in the
-// web or api runtime image.
+// No dev-only audit exception is currently recorded.
 //
-// Exit criteria: remove this exception once the consumers declare ranges that
-// resolve minimatch >=11.0.1 (the eslint 10 era toolchain, an @eslint/eslintrc
-// release with a modernised dependency, a newer @redocly/openapi-core), then
-// empty `packages`, delete this block and let the gate run at zero findings.
+// The previous entry (asOf 2026-10-31) allowed GHSA-g3hv-75wg-m249 across the
+// dev-only eslint/minimatch toolchain. npm's advisory database no longer
+// reports that advisory, so the recorded allow-list stopped matching the
+// findings - and a stale allow-list silently masks whatever it still names.
+// The toolchain is unchanged and still resolves minimatch 3.1.5 through
+// @eslint/eslintrc, so if the advisory is reinstated the gate fails and the
+// finding must be reviewed and recorded deliberately before merging.
+//
+// Keep `packages` empty so the gate runs at zero findings, per the exit
+// criteria this exception always carried.
 const DEV_ONLY_EXCEPTION = {
-  asOf: "2026-10-31",
-  advisories: ["GHSA-g3hv-75wg-m249"],
-  packages: {
-    "@eslint-community/eslint-utils": { version: "4.10.1", severity: "moderate" },
-    "@eslint/config-array": { version: "0.21.2", severity: "moderate" },
-    "@eslint/eslintrc": { version: "3.3.6", severity: "moderate" },
-    "@next/eslint-plugin-next": { version: "16.4.3", severity: "moderate" },
-    "@redocly/openapi-core": { version: "1.34.22", severity: "moderate" },
-    "@typescript-eslint/eslint-plugin": { version: "8.72.0", severity: "moderate" },
-    "@typescript-eslint/parser": { version: "8.72.0", severity: "moderate" },
-    "@typescript-eslint/type-utils": { version: "8.72.0", severity: "moderate" },
-    "@typescript-eslint/typescript-estree": { version: "8.72.0", severity: "moderate" },
-    "@typescript-eslint/utils": { version: "8.72.0", severity: "moderate" },
-    eslint: { version: "9.39.4", severity: "moderate" },
-    "eslint-config-next": { version: "16.4.3", severity: "moderate" },
-    "eslint-import-resolver-typescript": { version: "3.10.1", severity: "moderate" },
-    "eslint-plugin-import": { version: "2.32.0", severity: "moderate" },
-    "eslint-plugin-jsx-a11y": { version: "6.10.2", severity: "moderate" },
-    "eslint-plugin-react": { version: "7.37.5", severity: "moderate" },
-    "eslint-plugin-react-hooks": { version: "7.1.1", severity: "moderate" },
-    minimatch: { version: "3.1.5", severity: "moderate" },
-    "openapi-typescript": { version: "7.8.0", severity: "moderate" },
-    "typescript-eslint": { version: "8.72.0", severity: "moderate" },
-  },
+  asOf: "2026-12-07",
+  advisories: [],
+  packages: {},
 };
 
 function fail(message) {
