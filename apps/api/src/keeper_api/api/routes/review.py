@@ -24,6 +24,7 @@ from keeper_api.schemas.review_onboarding import (
     InterviewStatusUpdate,
 )
 from keeper_api.services.auth import Principal, require_admin
+from keeper_api.services.candidate_applications import candidate_application_response
 from keeper_api.services.onboarding import (
     OnboardingError,
     assign_onboarding_plan,
@@ -99,6 +100,7 @@ def _detail(
         given_name=profile.given_name,
         family_name=profile.family_name,
         email=profile.email,
+        application=candidate_application_response(db, application),
         interview_status=InterviewStatus(application.interview_status)
         if application.interview_status
         else None,

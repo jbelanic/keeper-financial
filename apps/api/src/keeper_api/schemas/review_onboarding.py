@@ -16,6 +16,7 @@ from keeper_api.models.statuses import (
     OnboardingAssignmentStatus,
     OnboardingTaskStatus,
 )
+from keeper_api.schemas.candidate_applications import CandidateApplicationResponse
 
 _PLAIN = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _HTML = re.compile(r"<\s*/?\s*[a-zA-Z][^>]*>")
@@ -76,6 +77,11 @@ class CandidateDetailResponse(BaseModel):
     given_name: str | None
     family_name: str | None
     email: str
+    # REV-001: a reviewer cannot decide on an application without reading it.
+    # The submitted questionnaire (contact details, availability, referral,
+    # statements, employment, education, and consent metadata) is returned with
+    # the exact posting-specific attempt selected by the reviewer.
+    application: CandidateApplicationResponse
     interview_status: InterviewStatus | None
     interview_notes: str | None
     interview_recorded_at: datetime | None

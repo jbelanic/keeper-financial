@@ -2423,6 +2423,7 @@ export interface components {
       family_name: string | null;
       /** Email */
       email: string;
+      application: components["schemas"]["CandidateApplicationResponse"];
       interview_status: components["schemas"]["InterviewStatus"] | null;
       /** Interview Notes */
       interview_notes: string | null;

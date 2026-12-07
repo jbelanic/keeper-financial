@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +15,8 @@ from keeper_api.models.domain import (
     AuditEvent,
     Candidate,
     CandidateApplication,
+    CandidateEducationEntry,
+    CandidateEmploymentEntry,
     CandidateEsignEnvelope,
     CandidateOnboardingAssignment,
     CandidateOnboardingTask,
@@ -862,6 +864,94 @@ def test_review_queue_is_admin_only_and_application_specific(
     rows = response.json()["items"]
     assert {row["application_id"] for row in rows} == {str(first.id), str(second.id)}
     assert all(row["candidate_id"] == str(candidate.id) for row in rows)
+
+
+def test_review_detail_returns_the_submitted_application_content(
+    client: TestClient, db: Session
+) -> None:
+    """REV-001: the reviewer detail must carry the submitted questionnaire.
+
+    Without it an administrator can open an application, see a name and a status,
+    and has no way to read what the applicant actually submitted before deciding.
+    """
+    create_admin(db)
+    candidate, application, _ = make_candidate(db, CandidateStatus.APPLICATION_SUBMITTED)
+    application.phone = "+14165550100"
+    application.city = "Toronto"
+    application.region = "Ontario"
+    application.country_code = "CA"
+    application.preferred_contact_method = "email"
+    application.available_from = date(2027, 1, 4)
+    application.referral_source = "employee_or_agent_referral"
+    application.referral_detail = "Referred by an existing agent."
+    application.interest_statement = "Synthetic interest statement for review."
+    application.relevant_experience = "Synthetic relevant experience for review."
+    application.privacy_acknowledged = True
+    application.information_accuracy_confirmed = True
+    application.privacy_disclosure_version = "synthetic-disclosure-v1"
+    application.privacy_acknowledged_at = datetime.now(UTC)
+    db.add(
+        CandidateEmploymentEntry(
+            application_id=application.id,
+            position=1,
+            employer_name="Synthetic Employer",
+            role_title="Synthetic Role",
+            start_month="2021-03",
+            currently_employed=True,
+        )
+    )
+    db.add(
+        CandidateEducationEntry(
+            application_id=application.id,
+            position=1,
+            institution_name="Synthetic Institution",
+            program_name="Synthetic Program",
+            completion_year=2020,
+        )
+    )
+    db.commit()
+
+    response = client.get(
+        f"/api/v1/admin/candidates/{candidate.id}?application_id={application.id}",
+        headers=ADMIN_HEADERS,
+    )
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    body = response.json()
+    submitted = body["application"]
+    assert submitted["id"] == str(application.id)
+    assert submitted["state"] == "submitted"
+    assert submitted["phone"] == "+14165550100"
+    assert submitted["city"] == "Toronto"
+    assert submitted["available_from"] == "2027-01-04"
+    assert submitted["referral_source"] == "employee_or_agent_referral"
+    assert submitted["interest_statement"] == "Synthetic interest statement for review."
+    assert submitted["relevant_experience"] == "Synthetic relevant experience for review."
+    assert submitted["privacy_acknowledged"] is True
+    assert submitted["privacy_disclosure_version"] == "synthetic-disclosure-v1"
+    assert [entry["employer_name"] for entry in submitted["employment"]] == ["Synthetic Employer"]
+    assert [entry["institution_name"] for entry in submitted["education"]] == [
+        "Synthetic Institution"
+    ]
+    # The detail must stay bound to the selected attempt, not the candidate.
+    assert body["application_id"] == str(application.id)
+
+
+def test_review_detail_requires_admin_and_the_matching_application(
+    client: TestClient, db: Session
+) -> None:
+    create_admin(db)
+    candidate, application, _ = make_candidate(db, CandidateStatus.APPLICATION_SUBMITTED)
+    other = add_application(db, candidate, CandidateStatus.UNDER_REVIEW)
+    url = f"/api/v1/admin/candidates/{candidate.id}?application_id={application.id}"
+    assert client.get(url).status_code == 401
+    mismatch = client.get(
+        f"/api/v1/admin/candidates/{candidate.id}?application_id={other.id}",
+        headers=ADMIN_HEADERS,
+    )
+    assert mismatch.status_code == 200
+    assert mismatch.json()["application_id"] == str(other.id)
+    assert mismatch.json()["application"]["id"] == str(other.id)
 
 
 def test_review_transition_changes_only_selected_application_and_preserves_history(
